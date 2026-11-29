@@ -172,3 +172,38 @@ winner reads 0.9649, CI [0.9642, 0.9656].
 `-march=native` still qualifies for the fast track at 3 of 4. The table records the -6.17% against
 `-march=native` and the +30.73% against `-march=znver5`. It can't tell that both are the same ISA on different bases,
 which is the knowledge table's per-flag blind spot.
+
+## Follow-up: interleaved re-measure (2026-11-28, opportunity #34)
+
+Separate `cfm measure` runs (experiments 218-236), with the mine's timed-run settings: one iteration, the `quick`
+profile, a 600 s settle, and the bandwidth gate on. One `-O3` warm-up run came first, then 3 rounds of six flagsets,
+with the order rotated each round. Everything ran 2026-11-28T17:23Z to 2026-11-29T02:08Z at `main` `a00ddab`. All 19
+`.rsf` files read `valid: S`.
+
+| Flagset | Code | Runs | Mean | 95% CI | vs `-O3` |
+|---|---|---|---|---|---|
+| `-O3` | `b6a8e8a1` | 0.9337, 0.9374, 0.9395 (warm-up 0.9340) | 0.9369 | [0.9296, 0.9442] | — |
+| `-O3 -march=native` / `-march=znver5` | `210d6b81` | 0.8725, 0.8743, 0.8756, 0.8772, 0.8792, 0.8792 | 0.8763 | [0.8735, 0.8792] | **-6.46%** |
+| `-O3 -flto -funroll-loops -march=native` / `=znver5` (the mine's winner) | `f7870841` | 1.2703, 1.2703, 1.2737, 1.2750, 1.2760, 1.2792 | 1.2741 | [1.2705, 1.2777] | **+35.99%** |
+| winner `+ -mprefer-vector-width=256` | `6bfc400f` | 1.2861, 1.2900, 1.2904 | 1.2889 | [1.2829, 1.2948] | **+37.57%** |
+
+- **The puzzle is real, not noise.** `-march` alone loses 6.5% across six tight runs. With `-flto -funroll-loops` it
+  wins about 33% on top of them (the mine measured `-O3 -flto -funroll-loops` at about 0.965, +2.9% over `-O3`).
+  `chicago`'s 2026-11-28 mine reproduced both numbers (-5.97% and +29.11%) on the same `-O3` code (`b6a8e8a1`).
+- **`-march=native` and `-march=znver5` are the same code on both bases** (`210d6b81` on plain `-O3`, `f7870841` with
+  LTO and unrolling). The two targets can't explain anything here; only what `-march` combines with can.
+- **`-mprefer-vector-width=256` adds +1.16% on top of the winner,** with its CI clear above the winner's. Each round's
+  `=256` run beat that round's `-march=znver5` winner run by 1.13-1.24%, and it would clear the mine's 1% bar. The mine
+  never tried it: Phase 2's shape filter excluded `=256` on a `vectorization_density=low` read, and `chicago` excluded it
+  the same way. The new best on `niwot` is `-O3 -flto -funroll-loops -march=znver5 -mprefer-vector-width=256`,
+  +37.57% over this session's `-O3` (the mine's own result was +34.49%).
+- **Every flagset read about 0.5-0.7% higher by the end** (the `-O3` runs 0.9337 → 0.9395) as package power rose from
+  42.4 to 46.0 W. The bandwidth probe read 45.7-46.2 GB/s throughout. Rotating the order spread the drift across the
+  flagsets, and each comparison above holds within every single round.
+
+**What it means for the miner.** Phase 4 tests each flag alone on `-O3`, so it rejected an ISA flag worth about 33%
+because it only pays in combination. It was found only because the microarch multiplier still runs when
+`-march=native` was rejected, since the winning set then has no `-march=`. Had any other `-march` flagset been
+accepted, it would have been skipped. That's the case for #9 (re-try Phase 4 rejects on top of the winner). The
+`=256` result also shows the shape filter's `vectorization_density` read wrongly excluding a flag that pays once
+`-march` is in the set; the vector-width multiplier should take its candidates whatever the density read.
