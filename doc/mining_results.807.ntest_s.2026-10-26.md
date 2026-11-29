@@ -168,3 +168,34 @@ possible +11% it isn't obviously worth a slot in the queue.
 
 **`-flto` is back at a strict majority (2 of 3), so the next memory-bound mine fast-tracks it.** `801.xz_s`
 starts straight after this run. The knowledge table still doesn't separate rate from speed records.
+
+## Follow-up: `-mprefer-vector-width=256` on the winner (2026-11-29, #45)
+
+The mine never tried `-mprefer-vector-width=256` on top of its winner: the shape filter excluded both vector-width
+candidates on `vectorization_density=low`, so the vector-width multiplier had nothing to run. On `838.diamond_s` the
+same exclusion hid +1.16% (#34), so this checks it here, together with `707.ntest_r`
+([its follow-up](mining_results.707.ntest_r.2026-10-22.md#follow-up--mprefer-vector-width256-on-the-winner-2026-11-29-45)).
+
+**Method:** `cfm measure` with the mine's settings (`--iterations 1 --wspy-profile quick`, 600 s settle, bandwidth
+gate), one `-O3` warm-up, then three rounds of `-O3`, the winner, and the winner with `=256`, the order rotated each
+round. Experiments 237-246, 2026-11-29T03:04Z-08:10Z, about 30 minutes a run. Every run's `.rsf` reads `valid: S`.
+
+| Flagset | Ratios (rounds 1-3) | Mean | 95% CI | vs `-O3` | Code |
+|---|---|---|---|---|---|
+| `-O3` | 0.9025, 0.9042, 0.9057 | 0.9041 | [0.9001, 0.9082] | | `ef51a2be` |
+| `-O3 -march=native -flto -fprofile-use` | 1.0850, 1.0888, 1.0860 | 1.0866 | [1.0817, 1.0915] | +20.18% | `b6a19d37` |
+| + `-mprefer-vector-width=256` | 1.0878, 1.0894, 1.0887 | 1.0887 | [1.0866, 1.0907] | +20.41% | `4c4fda74` |
+
+The warm-up read 0.9038. Package power was 42.4-42.9 W on `-O3` and 43.3-43.5 W on both PGO builds; the bandwidth
+probe read 45.2-46.0 GB/s before every run.
+
+- **`=256` reads +0.19% on the winner, inside both CIs.** It read higher in every round (+0.26%, +0.06%, +0.25%),
+  but by less than the winner's own spread. It builds different code, so the multiplier would have measured a real
+  alternative, and rejected it.
+- **The winner reproduces:** +20.18% here against the mine's +19.21%, with `-O3` within 0.2% of the mine's
+  calibration (0.9026).
+- **The three PGO builds of each flagset had one fingerprint.** On `823.llvm_s` every SPEC PGO rebuild made
+  different code (#32); ntest's training run gives the same profile every time, even with 16 threads.
+
+`host_niwot.md` is unchanged: the winner stays `-O3 -march=native -flto -fprofile-use`, +19.21%.
+- **`chicago` never measured `=256` here either**: its mine ([2026-11-24](mining_results.807.ntest_s.2026-11-24.md)) excluded it on the same `vectorization_density=low` read and accepted `-O3 -march=native -flto -fno-pie -no-pie -fprofile-use`, +25.53%.

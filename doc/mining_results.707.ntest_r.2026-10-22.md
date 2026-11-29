@@ -162,3 +162,33 @@ None of the trials logged an audit warning.
 - **The vectorization-density filter has no margin gate.** Here it excluded both vector-width candidates on a
   `low` reading from another machine. That's probably right for an integer engine, but it means PR #49 hasn't been
   exercised yet; fprate is where it should be.
+
+## Follow-up: `-mprefer-vector-width=256` on the winner (2026-11-29, #45)
+
+This mine excluded both vector-width candidates on `vectorization_density=low` (Phase 2 above), so the vector-width
+multiplier never ran. On `838.diamond_s` the same exclusion hid +1.16% (#34), so this checks it here, together with
+`807.ntest_s` ([its follow-up](mining_results.807.ntest_s.2026-10-26.md#follow-up--mprefer-vector-width256-on-the-winner-2026-11-29-45)).
+
+**Method:** `cfm measure` with the mine's settings (`--iterations 1 --wspy-profile quick`, 600 s settle, bandwidth
+gate), one `-O3` warm-up, then three rounds of `-O3`, the winner, and the winner with `=256`, the order rotated each
+round. Experiments 247-256, 2026-11-29T08:10Z-10:53Z, about 16 minutes a run. Every run's `.rsf` reads `valid: S`.
+
+| Flagset | Ratios (rounds 1-3) | Mean | 95% CI | vs `-O3` | Code |
+|---|---|---|---|---|---|
+| `-O3` | 29.03, 28.84, 29.02 | 28.97 | [28.70, 29.23] | | `c4c7fc32` |
+| `-O3 -march=native -flto -fprofile-use` | 36.81, 36.67, 36.46 | 36.65 | [36.22, 37.08] | +26.53% | `6e58dbce` |
+| + `-mprefer-vector-width=256` | 36.70, 36.97, 36.54 | 36.74 | [36.20, 37.28] | +26.84% | `4d722f67` |
+
+The warm-up read 29.01. Package power was 45.1-45.4 W on `-O3` and 45.6-46.1 W on both PGO builds; the bandwidth
+probe read 44.8-45.9 GB/s before every run.
+
+- **`=256` reads +0.25% on the winner, inside both CIs,** and the rounds disagree (-0.30%, +0.82%, +0.21%). It
+  builds different code, and makes no measurable difference.
+- **The winner measured smaller than in the mine: +26.53%, not +30.95%.** `-O3` read 2.1% higher than the mine's
+  calibration (28.97 against 28.36) and the winner 1.3% lower (36.65 against 37.13); the mine's own CIs were
+  ±0.3% and ±0.1%. The mine predates code fingerprints, so it can't be told whether these are the same binaries.
+  Both runs measured each flagset back to back in a single session, five weeks apart; this one interleaved them.
+  The winner's three reps also fell in order (36.81, 36.67, 36.46) while `-O3` held, so part of the gap may be
+  drift within this run. `host_niwot.md` keeps the mine's +30.95% for now; a re-mine would settle it.
+- **The three PGO builds of each flagset had one fingerprint,** as on ntest_s, unlike `823.llvm_s` (#32).
+- **`chicago` never measured `=256` here either**: its mine ([2026-11-19](mining_results.707.ntest_r.2026-11-19.md)) excluded it on the same `vectorization_density=low` read and accepted `-O3 -march=native -fno-pie -no-pie -fprofile-use`, +26.22%, close to this check's +26.53%.
