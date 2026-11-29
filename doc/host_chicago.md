@@ -91,6 +91,7 @@ python3 -m pytest -q
 | 2026-11-27 | `834.vpr_s` | memory-bound 35.9% (corpus, under the 55% gate) | `-O3 -flto -funroll-loops -fprofile-use -march=znver5` | **+24.66%** | [link](mining_results.834.vpr_s.2026-11-27.md) (LTO +16.6%, PGO +4.9%, `-march=znver5` +1.3%, as on niwot; `-funroll-loops` +0.65% through the pair tournament; four more accepts lost on top of LTO; 24 W) |
 | 2026-11-28 | `835.gem5_s` | frontend-bound 40.4% (corpus, under the 55% gate) | `-O3 -flto -march=znver5` | **+5.46%** | [link](mining_results.835.gem5_s.2026-11-28.md) (LTO +4.3%, as on niwot; `-march=znver5` +1.1% on top; PGO -8.8%, as on gem5_r and niwot; non-PIE +1.1% alone on CI overlap, #23; recheck flagged -0.60%) |
 | 2026-11-28 | `838.diamond_s` | compute-bound 45.4% (corpus, under the 55% gate) | `-O3 -flto -funroll-loops -march=znver5` | **+32.04%** | [link](mining_results.838.diamond_s.2026-11-28.md) (niwot's winner; `-march=native` -6.0% on `-O3` but `-march=znver5` +29.1% on `-O3 -flto -funroll-loops`, as on niwot, #24; PGO -0.7%) |
+| 2026-11-29 | `846.minizinc_s` | memory-bound 36.9% (corpus, under the 55% gate) | `-O3` | 0.00% | [link](mining_results.846.minizinc_s.2026-11-29.md) (nothing accepted, as on niwot; PGO -2.9%, `-march=znver5` -2.8%, `-flto` -2.7%, all CI-clear below; nine low-power reruns) |
 
 ## Summary by suite
 
@@ -169,7 +170,7 @@ Started 2026-11-18, in suite order, and finished 2026-11-24. SPECrate runs 32 co
 | **Suite geomean gain (14, unmined = 1.00×)** | | | | +20.84% | |
 | Mined-only geomean (14 of 14) | 60.680 | 73.326 | | +20.84% | |
 
-### intspeed (10 of 13 mined)
+### intspeed (11 of 13 mined)
 
 Started 2026-11-24, in suite order. SPECspeed runs one copy with `threads = 32`, placed by threading model as for
 fpspeed (`thread_placement()`).
@@ -186,11 +187,11 @@ fpspeed (`thread_placement()`).
 | `834.vpr_s` | 4.0891 | 5.0976 | `-O3 -flto -funroll-loops -fprofile-use -march=znver5` | **+24.66%** | [2026-11-27](mining_results.834.vpr_s.2026-11-27.md) |
 | `835.gem5_s` | 5.3897 | 5.6841 | `-O3 -flto -march=znver5` | **+5.46%** | [2026-11-28](mining_results.835.gem5_s.2026-11-28.md) |
 | `838.diamond_s` | 1.9793 | 2.6134 | `-O3 -flto -funroll-loops -march=znver5` | **+32.04%** | [2026-11-28](mining_results.838.diamond_s.2026-11-28.md) |
-| `846.minizinc_s` | | | | | |
+| `846.minizinc_s` | 5.0581 | 5.0581 | `-O3` | 0.00% | [2026-11-29](mining_results.846.minizinc_s.2026-11-29.md) |
 | `853.ns3_s` | | | | | |
 | `854.graph500_s` | | | | | |
 | **Suite geomean gain (13, unmined = 1.00×)** | | | | +18.18% | |
-| Mined-only geomean (10 of 13) | 2.5925 | 3.2214 | | +24.26% | |
+| Mined-only geomean (11 of 13) | 2.7549 | 3.3563 | | +21.83% | |
 
 ### Suite geomean progression
 
@@ -249,6 +250,7 @@ over 14, intspeed over 13.
 | `834.vpr_s` | +23.08% | +12.99% | +20.84% | +15.21% |
 | `835.gem5_s` | +23.08% | +12.99% | +20.84% | +15.68% |
 | `838.diamond_s` | +23.08% | +12.99% | +20.84% | +18.18% |
+| `846.minizinc_s` | +23.08% | +12.99% | +20.84% | +18.18% |
 
 ## Standing facts about this host
 
