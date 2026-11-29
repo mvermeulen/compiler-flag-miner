@@ -138,3 +138,35 @@ The memory-bound rows this run changed:
 `chicago` reads 2.5 times this host's ratio, the same bandwidth-sized gap as tealeaf_s. The `-march` binary gains a
 little more here, but both hosts agree that nothing changes this benchmark much; on `niwot` the baseline's own 2%
 spread is about the size of every effect measured.
+
+## Follow-up: interleaved `-mprefer-vector-width=256` check (2026-11-29, #43)
+
+The mine rejected `-O3 -march=znver5 -mprefer-vector-width=256` on CI overlap at +1.60% over the winner, with
+every rep above every `-march=znver5` rep (above). This re-measures the three flagsets interleaved.
+
+**Method:** `cfm measure` with the mine's settings (`--iterations 1 --wspy-profile quick`, 600 s settle,
+bandwidth gate), one `-O3` warm-up, then three rounds of `-O3`, `-O3 -march=znver5` and the winner with `=256`,
+the order rotated each round. Experiments 257-266, 2026-11-29T12:18Z-17:56Z, about 33 minutes a run. Every run's
+`.rsf` reads `valid: S`. Each flagset built the same code as in the mine: `-O3` `c83c0a06`, `-march=znver5`
+`3de86b3d`, `=256` `705d59b1`.
+
+| Flagset | Ratios (in run order) | Mean | 95% CI | vs `-O3` |
+|---|---|---|---|---|
+| `-O3` | 0.6202, 0.6080, 0.6049 | 0.6110 | [0.5909, 0.6312] | |
+| `-O3 -march=znver5` | 0.6361, 0.6345, 0.6066 | 0.6257 | [0.5845, 0.6670] | +2.40% |
+| + `-mprefer-vector-width=256` | 0.6445, 0.6218, 0.6168 | 0.6277 | [0.5910, 0.6644] | +2.73% |
+
+The warm-up read 0.6402. Package power was 15.8-16.5 W and the bandwidth probe read 44.4-46.2 GB/s before every run.
+
+- **`=256` reads +0.32% on `-march=znver5`, and the rounds disagree:** +1.33%, -2.00%, +1.69%. A fit with a linear
+  drift term and a term per flagset gives +0.33% ± 2.3%. This can't confirm the mine's +1.60% or rule it out; it
+  doesn't support changing the winner. `-march=znver5` itself reads +2.40% (fit +2.38% ± 2.3%), close to the mine's
+  +2.67%.
+- **The whole host ran about 17% slower than in the mine.** `-O3` read 0.605-0.640 against 0.736-0.751 three days
+  earlier on the same binary, at about 16.2 W against 17.5-17.7 W, with normal bandwidth probe readings. Every
+  flagset also slid down during the run (fit: -0.6% a run). That fits the memory throttle seen on tealeaf_s and
+  roms_r (#26): it sets in during the timed run, after the probe. Run-to-run noise at this level (about ±1.5%) is as
+  large as the effect being tested. `ntest_s` and `ntest_r`, measured just before, read in line with their mines.
+
+`host_niwot.md` is unchanged: the winner stays `-O3 -march=znver5`, +2.67%. Settling `=256` here would need a
+host without the throttle (`chicago` never measured it, since no `-march=` was accepted there).
