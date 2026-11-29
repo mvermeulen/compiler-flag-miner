@@ -92,6 +92,7 @@ python3 -m pytest -q
 | 2026-11-28 | `835.gem5_s` | frontend-bound 40.4% (corpus, under the 55% gate) | `-O3 -flto -march=znver5` | **+5.46%** | [link](mining_results.835.gem5_s.2026-11-28.md) (LTO +4.3%, as on niwot; `-march=znver5` +1.1% on top; PGO -8.8%, as on gem5_r and niwot; non-PIE +1.1% alone on CI overlap, #23; recheck flagged -0.60%) |
 | 2026-11-28 | `838.diamond_s` | compute-bound 45.4% (corpus, under the 55% gate) | `-O3 -flto -funroll-loops -march=znver5` | **+32.04%** | [link](mining_results.838.diamond_s.2026-11-28.md) (niwot's winner; `-march=native` -6.0% on `-O3` but `-march=znver5` +29.1% on `-O3 -flto -funroll-loops`, as on niwot, #24; PGO -0.7%) |
 | 2026-11-29 | `846.minizinc_s` | memory-bound 36.9% (corpus, under the 55% gate) | `-O3` | 0.00% | [link](mining_results.846.minizinc_s.2026-11-29.md) (nothing accepted, as on niwot; PGO -2.9%, `-march=znver5` -2.8%, `-flto` -2.7%, all CI-clear below; nine low-power reruns) |
+| 2026-11-29 | `853.ns3_s` | frontend-bound 39.4% (corpus, under the 55% gate) | `-O3 -flto -fno-stack-protector -fprofile-use` | **+16.98%** | [link](mining_results.853.ns3_s.2026-11-29.md) (niwot's winner plus the stack protector; LTO +10.9%, stack protector +2.0%, PGO +3.5%; non-PIE +1.8% alone on CI overlap, never tried on LTO, #25) |
 
 ## Summary by suite
 
@@ -170,7 +171,7 @@ Started 2026-11-18, in suite order, and finished 2026-11-24. SPECrate runs 32 co
 | **Suite geomean gain (14, unmined = 1.00×)** | | | | +20.84% | |
 | Mined-only geomean (14 of 14) | 60.680 | 73.326 | | +20.84% | |
 
-### intspeed (11 of 13 mined)
+### intspeed (12 of 13 mined)
 
 Started 2026-11-24, in suite order. SPECspeed runs one copy with `threads = 32`, placed by threading model as for
 fpspeed (`thread_placement()`).
@@ -188,10 +189,10 @@ fpspeed (`thread_placement()`).
 | `835.gem5_s` | 5.3897 | 5.6841 | `-O3 -flto -march=znver5` | **+5.46%** | [2026-11-28](mining_results.835.gem5_s.2026-11-28.md) |
 | `838.diamond_s` | 1.9793 | 2.6134 | `-O3 -flto -funroll-loops -march=znver5` | **+32.04%** | [2026-11-28](mining_results.838.diamond_s.2026-11-28.md) |
 | `846.minizinc_s` | 5.0581 | 5.0581 | `-O3` | 0.00% | [2026-11-29](mining_results.846.minizinc_s.2026-11-29.md) |
-| `853.ns3_s` | | | | | |
+| `853.ns3_s` | 6.7497 | 7.8956 | `-O3 -flto -fno-stack-protector -fprofile-use` | **+16.98%** | [2026-11-29](mining_results.853.ns3_s.2026-11-29.md) |
 | `854.graph500_s` | | | | | |
-| **Suite geomean gain (13, unmined = 1.00×)** | | | | +18.18% | |
-| Mined-only geomean (11 of 13) | 2.7549 | 3.3563 | | +21.83% | |
+| **Suite geomean gain (13, unmined = 1.00×)** | | | | +19.62% | |
+| Mined-only geomean (12 of 13) | 2.9685 | 3.6043 | | +21.42% | |
 
 ### Suite geomean progression
 
@@ -251,6 +252,7 @@ over 14, intspeed over 13.
 | `835.gem5_s` | +23.08% | +12.99% | +20.84% | +15.68% |
 | `838.diamond_s` | +23.08% | +12.99% | +20.84% | +18.18% |
 | `846.minizinc_s` | +23.08% | +12.99% | +20.84% | +18.18% |
+| `853.ns3_s` | +23.08% | +12.99% | +20.84% | +19.62% |
 
 ## Standing facts about this host
 
@@ -295,4 +297,5 @@ over 14, intspeed over 13.
 | 21 | L | **`-march=znver5` with PGO on xz_s.** On top of `-O3 -fprofile-use` it read +0.82%, CI-clear but under the 1% bar, for +1.92% over `-O3` against PGO's accepted +1.10%. `-march=native` alone read -0.20%. | `cfm measure` `-O3 -fprofile-use -march=znver5` and `-O3 -march=znver5`, interleaved with the winner (3 rounds). | Whether the gain is real, and whether it needs PGO. |
 | 22 | M | **`-fno-stack-protector` with PGO on gcc_s.** It was accepted alone (+1.44%), then rejected as a greedy step on top of non-PIE and LTO (+0.88%, CI-clear, under the bar). The PGO near-miss list takes only Phase 4 rejects, so it was never tried with PGO; on niwot it was a Phase 4 near-miss and added +1.07% on top of PGO. | `cfm measure` the winner with and without `-fno-stack-protector`, interleaved, 3 rounds. | Whether gcc_s's winner is missing about 1%, and whether the near-miss list should also take CI-clear greedy-step rejects. |
 | 23 | M | **Non-PIE and `-fno-stack-protector` on top of LTO on gem5_s.** Non-PIE read +1.10% alone, rejected on CI overlap (two reps at +1.68%, one at -0.05%), and `-fno-stack-protector` +0.57%. With `-flto` the only Phase 4 accept, neither was tried on top of it; on gem5_r here they added +2.84% and +1.38% on top of LTO. | `cfm measure` `-O3 -flto -march=znver5` with and without `-fno-pie -no-pie` (and then `-fno-stack-protector`), interleaved, 3 rounds. | Whether gem5_s's winner is missing 2-4%, and whether a single-accept mine should still try CI-overlapping Phase 4 near-wins on top of its winner. |
-| 24 | H | **`-march=native` -5.97% on `-O3`, `-march=znver5` +29.11% on `-O3 -flto -funroll-loops`, on diamond_s.** The same pair of readings as niwot's mine (-6.17%, +30.73%; niwot #34, still open there). `-mtune=znver5` on the winner lost 1.48%, so the gain is from the ISA. Only the microarch multiplier found it, because the winning set happened to have no `-march=`. | Interleaved `cfm measure`, 3 rounds: `-O3 -march=znver5`, `-O3 -march=native`, `-O3 -flto -march=znver5`, `-O3 -funroll-loops -march=znver5`, and the winner with `-march=native` in place of `-march=znver5`. About 10 min each. | Whether an ISA flag can lose alone and win big in combination, which Phase 4's per-flag test would miss elsewhere too; whether `-march=native` and `-march=znver5` really differ here. Answers niwot #34 for both hosts if they agree. |
+| 24 | H | **`-march=native` -5.97% on `-O3`, `-march=znver5` +29.11% on `-O3 -flto -funroll-loops`, on diamond_s.** The same pair of readings as niwot's mine (-6.17%, +30.73%; niwot #34, still open there). `-mtune=znver5` on the winner lost 1.48%, so the gain is from the ISA. Only the microarch multiplier found it, because the winning set happened to have no `-march=`. | Interleaved `cfm measure`, 3 rounds: `-O3 -march=znver5`, `-O3 -march=native`, `-O3 -flto -march=znver5`, `-O3 -funroll-loops -march=znver5`, and the winner with `-march=native` in place of `-march=znver5`. About 10 min each. | Whether an ISA flag can lose alone and win big in combination, which Phase 4's per-flag test would miss elsewhere too; whether `-march=native` and `-march=znver5` really differ here. Answers niwot #34 for both hosts if they agree. niwot's interleaved follow-up (2026-11-28) found the interaction real there: `-march=znver5` -6.46% on `-O3` alone, +35.99% with `-flto -funroll-loops`. |
+| 25 | M | **Non-PIE, and the near-misses over PGO, on ns3_s.** Non-PIE read +1.79% alone, rejected on CI overlap (one rep at +1.02%, two at +2.1%); on ns3_r here it was +11.7% alone and +6.75% on top of LTO. As a Phase 4 reject it was never tried on top of LTO. Over plain PGO, the `-ffast-math` variant read +0.96%, `-mtune=znver5` +0.90% and `-march=znver5` +0.62%, all CI-overlapping with plain PGO's wide CI (±0.78%). | `cfm measure` the winner with and without `-fno-pie -no-pie`, and with `-ffast-math` and `-mtune=znver5`, interleaved, 3 rounds. About 12.5 min each. | Whether ns3_s's winner is missing 2-7%, as #23 asks for gem5_s; whether a Phase 4 reject should still be tried on top of the greedy start. |
