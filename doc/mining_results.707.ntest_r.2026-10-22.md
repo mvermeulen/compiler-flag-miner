@@ -189,6 +189,33 @@ probe read 44.8-45.9 GB/s before every run.
   ±0.3% and ±0.1%. The mine predates code fingerprints, so it can't be told whether these are the same binaries.
   Both runs measured each flagset back to back in a single session, five weeks apart; this one interleaved them.
   The winner's three reps also fell in order (36.81, 36.67, 36.46) while `-O3` held, so part of the gap may be
-  drift within this run. `host_niwot.md` keeps the mine's +30.95% for now; a re-mine would settle it.
+  drift within this run. `host_niwot.md` kept the mine's +30.95% until the re-check below.
 - **The three PGO builds of each flagset had one fingerprint,** as on ntest_s, unlike `823.llvm_s` (#32).
 - **`chicago` never measured `=256` here either**: its mine ([2026-11-19](mining_results.707.ntest_r.2026-11-19.md)) excluded it on the same `vectorization_density=low` read and accepted `-O3 -march=native -fno-pie -no-pie -fprofile-use`, +26.22%, close to this check's +26.53%.
+
+## Follow-up: interleaved winner re-check (2026-11-30)
+
+The `=256` check above measured the winner at +26.53%, against the mine's +30.95%. This re-check settles which
+to record. **Result: +27.28%, so the mine's figure was about 4 points high, from a low `-O3` calibration.**
+
+**Method:** as above, without the `=256` flagset: one `-O3` warm-up, then three rounds of `-O3` and the winner,
+the order swapped each round. Experiments 267-273, 2026-11-30T00:14Z-02:09Z. Every run's `.rsf` reads `valid: S`.
+
+| Flagset | Ratios (rounds 1-3) | Mean | 95% CI | vs `-O3` | Code |
+|---|---|---|---|---|---|
+| `-O3` | 28.97, 29.07, 29.17 | 29.07 | [28.83, 29.31] | | `c4c7fc32` |
+| `-O3 -march=native -flto -fprofile-use` | 37.01, 36.97, 37.02 | 37.00 | [36.94, 37.06] | +27.28% | `6e58dbce` |
+
+The warm-up read 28.99. Package power was 46.2-46.5 W on `-O3` and 47.1 W on the winner; the bandwidth probe read
+45.3-46.1 GB/s before every run.
+
+- **Each round agrees:** +27.73%, +27.19%, +26.93%. The two checks together (6 reps each) give `-O3` 29.02
+  [28.90, 29.13] and the winner 36.83 [36.59, 37.06], **+26.91%**, which `host_niwot.md` now records.
+- **The gap came from the mine's `-O3`, not its winner.** All eight `-O3` runs across both checks, warm-ups included, read 28.84-29.17,
+  above every one of the mine's six (28.32-28.62); the winner's 37.00 here is within 0.4% of the mine's 37.13.
+  The fingerprints match the first check's, so both checks measured the same two binaries.
+- **The winner's slide in the first check was noise, not drift:** here its reps held at 36.97-37.02.
+- **The mine's power readings aren't comparable.** It recorded 20-24 W per rep, but it predates the 2-second
+  median sampling (2026-10-26), so those are single readings, probably taken after the run.
+- **`chicago`'s +26.22%** ([2026-11-19](mining_results.707.ntest_r.2026-11-19.md)), with `-fno-pie -no-pie` in
+  place of `-flto`, now sits within a point of this host's figure, not five points under it.

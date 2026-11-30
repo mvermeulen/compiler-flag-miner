@@ -81,7 +81,7 @@ Each suite has two geomean rows:
 | Benchmark | Base (`-O3`) | Best | Winning flags | Gain | Write-up |
 |---|---|---|---|---|---|
 | `706.stockfish_r` | 50.69 | 75.23 | `-O3 -march=native` | **+48.42%** | [2026-10-17](mining_results.706.stockfish_r.2026-10-17.md) |
-| `707.ntest_r` | 28.36 | 37.13 | `-O3 -march=native -flto -fprofile-use` | **+30.95%** | [2026-10-22](mining_results.707.ntest_r.2026-10-22.md) |
+| `707.ntest_r` | 29.02 | 36.83 | `-O3 -march=native -flto -fprofile-use` ³ | **+26.91%** | [2026-10-22](mining_results.707.ntest_r.2026-10-22.md#follow-up-interleaved-winner-re-check-2026-11-30) |
 | `708.sqlite_r` | 24.27 | 26.81 | `-O3 -fprefetch-loop-arrays -fprofile-use` ¹ | **+10.48%** | [2026-10-17](mining_results.708.sqlite_r.2026-10-17.md#follow-up-lto-and-pgo-on-top-of-the-winner-2026-10-21) |
 | `710.omnetpp_r` | 24.06 | 31.27 | `-O3 -flto -fprofile-use` | **+29.94%** | [2026-10-19](mining_results.710.omnetpp_r.2026-10-19.md) |
 | `714.cpython_r` | 37.53 | 51.23 | `-O3 -flto -fprofile-use` | **+36.49%** | [2026-10-17](mining_results.714.cpython_r.2026-10-17.md) |
@@ -94,8 +94,8 @@ Each suite has two geomean rows:
 | `750.sealcrypto_r` | 27.91 | 36.93 | `-O3 -march=native -fprofile-use` ¹ | **+32.32%** | [2026-10-18](mining_results.750.sealcrypto_r.2026-10-18.md#follow-up-lto-and-pgo-on-top-of-the-winner-2026-10-23) |
 | `753.ns3_r` | 36.48 | 46.21 | `-O3 -flto -fprofile-use` | **+26.66%** | [2026-10-21](mining_results.753.ns3_r.2026-10-21.md) |
 | `777.zstd_r` | 17.15 | 17.44 | `-O3 -march=native` | **+1.72%** | [2026-10-22](mining_results.777.zstd_r.2026-10-22.md) |
-| **Suite geomean gain (14, unmined = 1.00×)** | | | | **+20.13%** | |
-| Mined-only geomean (14 of 14) | 27.75 | 33.34 | | +20.13% | |
+| **Suite geomean gain (14, unmined = 1.00×)** | | | | **+19.86%** | |
+| Mined-only geomean (14 of 14) | 27.80 | 33.32 | | +19.86% | |
 
 ¹ From an interleaved LTO/PGO follow-up (`cfm measure`, 3 rounds), not from the mine itself, whose shape filter
 excluded both. The mines' own winners were `-O3 -fprefetch-loop-arrays` at 24.70 (sqlite, +1.76%),
@@ -104,6 +104,10 @@ excluded both. The mines' own winners were `-O3 -fprefetch-loop-arrays` at 24.70
 
 ² From an interleaved follow-up (`cfm measure`, 3 rounds). The mine rejected `-flto` alone (+0.96%, under the 1% bar)
 and ran PGO on plain `-O3` (26.79, +7.78%), so it never measured the two together.
+
+³ Pooled from two interleaved checks (`cfm measure`, 3 rounds each, 2026-11-29 and 2026-11-30; 6 reps per
+flagset). The mine measured 28.36 → 37.13, +30.95%, with each flagset's reps back to back; its `-O3` read about
+2% low.
 
 ### fprate (12 of 12 mined)
 
@@ -234,6 +238,7 @@ Suite geomean gain over every benchmark in the suite, unmined = 1.00×, recorded
 | `849.fotonik3d_s` | +20.13% | +20.50% | +20.56% | +10.19% |
 | `865.roms_s` | +20.13% | +20.50% | +20.56% | +10.45% |
 | `838.diamond_s` `=256` follow-up (#34) | +20.13% | +20.50% | +20.77% | +10.45% |
+| `707.ntest_r` interleaved re-check | +19.86% | +20.50% | +20.77% | +10.45% |
 
 SPECspeed mining started on 2026-10-24 with `834.vpr_s`, the first `_s` benchmark cfm has mined on
 either host. Speed ratios come from one 16-thread process (`threads = 16`), not 16 copies. Before fpspeed (2026-11-17), the config's `-ftree-parallelize-loops`, which auto-parallelizes `800.pot3d_s`'s `DO CONCURRENT` loops (the only `doconcurrent` benchmark), was lowered from 24 to 16 to match, as `chicago` raised its to 32. Since PR #55,
@@ -257,7 +262,7 @@ with no throttle sign at all (no reruns, recheck +0.35%). fotonik3d (2026-11-14)
 | `714.cpython_r`, `-march=native` | -5.32% (screening only) | -4.77% (confirmed) |
 | `708.sqlite_r` | not mined | `-fprefetch-loop-arrays` +1.76% (re-check: +1.68%; prefetch-latency sweep: no better setting); follow-up `-fprefetch-loop-arrays -fprofile-use` +10.48% (`-flto` -0.7%) |
 | `729.abc_r` | not mined | nothing accepted (0.0%; re-measure: `-march=znver5` +0.55%); follow-up `-flto` +2.49% (PGO about -4%) |
-| `707.ntest_r` | `-march=native` +14.83% | `-march=native` +14.27%; re-mine with the margin gate: `-march=native -flto -fprofile-use` +30.95% (LTO +2.3%, PGO +11.3% on top) |
+| `707.ntest_r` | `-march=native` +14.83% | `-march=native` +14.27%; re-mine with the margin gate: `-march=native -flto -fprofile-use` +30.95% (LTO +2.3%, PGO +11.3% on top); interleaved re-checks: +26.91% |
 | `750.sealcrypto_r` | `-march=native` +14.17% / +15.63% | `-march=native` +20.49%; follow-up `-march=native -fprofile-use` +32.32% (PGO +10.4% on top, `-flto` -3.3%) |
 | `710.omnetpp_r` | `-flto` + PGO +39.90% (LTO +13.3%, PGO +23.5%) | `-flto` + PGO +29.94% (LTO +13.1%, PGO +14.9%) |
 | `723.llvm_r` | `-flto` + PGO +32.23% (LTO +5.9%, PGO +24.9%) | `-flto` + PGO +24.83% (LTO +1.4%, PGO +23.1%) |
