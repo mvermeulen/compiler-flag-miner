@@ -1094,13 +1094,10 @@ def test_greedy_combine_builds_a_cumulative_winning_set(tmp_path):
     confirmed = [_confirmed("-flag-a", delta=10.0), _confirmed("-flag-b", delta=5.0)]
     backends = ScriptedBackends(ratio_sequences={
         ("-O3", "-flag-a"): [110.0, 110.0, 110.0],
-        # Same tuple the pair tournament's own (only possible) pair -- {-flag-a,
-        # -flag-b} -- would also evaluate (baseline.flags is always included now,
-        # confirmed live, 2026-08-22): with only 2 candidates total, the pair
-        # tournament can never reach a combination the greedy walk didn't already
-        # try, so it just finds this queue exhausted (no usable ratio) and never
-        # disturbs the greedy winner. See the *_can_beat_the_greedy_winner test
-        # below for a real 3-candidate synergy case where they do diverge.
+        # The pair tournament's only possible pair, {-flag-a, -flag-b}, is this
+        # same flagset, so it's skipped rather than re-measured (#35). See the
+        # *_can_beat_the_greedy_winner test below for a 3-candidate case where
+        # they diverge.
         ("-O3", "-flag-a", "-flag-b"): [120.0, 120.0, 120.0],
     })
 
@@ -1112,7 +1109,8 @@ def test_greedy_combine_builds_a_cumulative_winning_set(tmp_path):
     assert result.winning_flags == ["-O3", "-flag-a", "-flag-b"]
     assert result.winning_ci.mean == pytest.approx(120.0)
     assert len(result.steps) == 2
-    assert len(result.pair_trials) == 1
+    assert result.pair_trials == []
+    assert result.pairs_skipped_as_greedy_steps == [["-O3", "-flag-a", "-flag-b"]]
 
 
 def test_greedy_combine_pair_tournament_can_beat_the_greedy_winner(tmp_path):
@@ -1874,6 +1872,41 @@ def test_greedy_combine_reuses_the_phase4_accept_as_its_first_step(tmp_path):
     finally:
         conn.close()
     assert any("reuses this Phase 4 accept" in n for n in notes)
+
+
+def test_greedy_combine_skips_a_pair_the_greedy_walk_measured_in_another_order(tmp_path):
+    # 809.cactus_s (#35): the pair -flto + -march=native was greedy step 2's flagset
+    # in another order; cactus stamps its build time into the binary, so only a
+    # flagset comparison catches it. The skipped pair doesn't use up the bound.
+    cfg = _cfg(tmp_path)
+    conn = db.connect(cfg.db_path)
+    exp_id = db.create_experiment(conn, benchmark="fake_r", hostname="h", compiler="gcc")
+    conn.close()
+    baseline = _baseline(mean_ratio=100.0)
+    confirmed = [
+        _confirmed("-march=native", delta=20.0),
+        _confirmed("-flto", delta=2.0),
+        _confirmed("-funroll-loops", delta=1.5),
+    ]
+    backends = ScriptedBackends(ratio_sequences={
+        ("-O3", "-march=native"): [120.0, 120.0, 120.0],
+        ("-O3", "-march=native", "-flto"): [123.0, 123.0, 123.0],
+        ("-O3", "-march=native", "-flto", "-funroll-loops"): [123.0, 123.5, 122.5],
+        ("-O3", "-flto", "-funroll-loops"): [103.0, 103.0, 103.0],
+        ("-O3", "-funroll-loops", "-march=native"): [121.0, 121.0, 121.0],
+    })
+
+    result = greedy_combine(
+        cfg, experiment_id=exp_id, benchmark="fake_r", baseline=baseline, confirmed=confirmed,
+        workload=backends, instrumentation=backends, max_pair_trials=2, rng=random.Random(0),
+    )
+
+    assert result.pairs_skipped_as_greedy_steps == [["-O3", "-flto", "-march=native"]]
+    assert {frozenset(t.flags) for t in result.pair_trials} == {
+        frozenset(["-O3", "-flto", "-funroll-loops"]), frozenset(["-O3", "-funroll-loops", "-march=native"]),
+    }
+    assert ("-O3", "-flto", "-march=native") not in backends.timed_runs
+    assert result.winning_flags == ["-O3", "-march=native", "-flto"]
 
 
 # -- vector-width deferral and multiplier ---------------------------------------

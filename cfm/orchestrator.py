@@ -1156,6 +1156,9 @@ class CombinationResult:
     winning_ci: ConfidenceInterval
     steps: list[ConfirmationOutcome] = field(default_factory=list)
     pair_trials: list[ConfirmationOutcome] = field(default_factory=list)
+    # Pairs not measured because the greedy walk already measured the same
+    # flagset in another order (doc/opportunities_niwot.md #35).
+    pairs_skipped_as_greedy_steps: list[list[str]] = field(default_factory=list)
 
 
 def _record_phase4_reuse(cfg: CfmConfig, outcome: ConfirmationOutcome) -> None:
@@ -1240,15 +1243,28 @@ def greedy_combine(
     # together on its own (e.g. two flags each individually rejected that only
     # help in combination), not to re-explore what greedy already covered.
     pair_trials: list[ConfirmationOutcome] = []
+    skipped_pairs: list[list[str]] = []
     candidate_flags = [c.flags[-1] for c in accepted]  # see the greedy loop's own comment above
     pairs = list(itertools.combinations(candidate_flags, 2))
     rng.shuffle(pairs)
-    for a, b in pairs[:max_pair_trials]:
+    # A pair whose flagset a greedy step already measured, in whatever order, is
+    # the same build: re-measuring it cost three timed runs on a dozen mines
+    # (#35), and cactus-style build stamps hide it from the fingerprint guard.
+    # Such pairs are skipped and don't count against max_pair_trials.
+    measured = {frozenset(baseline.flags)} | {frozenset(s.flags) for s in steps}
+    for a, b in pairs:
+        if len(pair_trials) >= max_pair_trials:
+            break
         # baseline.flags + the two candidates, never the pair alone -- same
         # fix and same reasoning as screen_candidates()/confirm_candidates().
+        pair_flags = baseline.flags + sorted({a, b})
+        if frozenset(pair_flags) in measured:
+            skipped_pairs.append(pair_flags)
+            print(f"info: pair {pair_flags} skipped: the greedy walk already measured this flagset")
+            continue
         pair_trials.append(_confirm_flagset(
             cfg, experiment_id=experiment_id, benchmark=benchmark, baseline=baseline,
-            flags=baseline.flags + sorted({a, b}), phase="combination", compare_ci=baseline.ci,
+            flags=pair_flags, phase="combination", compare_ci=baseline.ci,
             compare_flags=baseline.flags, workload=workload, instrumentation=instrumentation,
         ))
 
@@ -1265,6 +1281,7 @@ def greedy_combine(
 
     return CombinationResult(
         winning_flags=current_flags, winning_ci=current_ci, steps=steps, pair_trials=pair_trials,
+        pairs_skipped_as_greedy_steps=skipped_pairs,
     )
 
 

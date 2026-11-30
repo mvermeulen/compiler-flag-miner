@@ -387,7 +387,9 @@ set. The first step is the top Phase 4 accept on the baseline again, so it reuse
 rather than measuring it a second time: a second sample that also had to clear the bar alone threw away
 `737.gmsh_r`'s +1.7% `-flto` accept (`doc/opportunities_niwot.md` #39). A small tournament of random *pairs*
 from the surviving set (not just the greedy path) catches synergy the greedy order might miss, bounded to a
-fixed small trial count so it doesn't blow the budget.
+fixed small trial count so it doesn't blow the budget. A pair whose flagset a greedy step already measured, in
+any order, is skipped and doesn't count against that bound: it is the same build, and re-measuring it cost three
+timed runs on about a dozen mines (`doc/opportunities_niwot.md` #35).
 
 ### Phase 6 — Compounding multipliers (LTO / PGO / microarch)
 Tried once the flag-level search plateaus, each as its own bigger trial layered on top of the winning

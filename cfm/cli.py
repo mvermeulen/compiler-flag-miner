@@ -433,6 +433,7 @@ def main(argv=None) -> int:
             "candidates_confirmed": sum(1 for c in confirmed + confirmed_known if c.accepted),
             "candidates_fast_tracked_from_prior_knowledge": [c.flag for c in fast_tracked],
             "flagsets_skipped_as_unchanged_code": unchanged_flagsets,
+            "pairs_skipped_as_greedy_steps": combination.pairs_skipped_as_greedy_steps,
             "combination_winning_flags": combination.winning_flags,
             "combination_winning_ratio_mean": combination.winning_ci.mean,
             "pgo_attempted": pgo_result.attempted if pgo_result else False,
