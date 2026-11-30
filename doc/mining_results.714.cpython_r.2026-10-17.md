@@ -167,7 +167,7 @@ overlap. `chicago` later accepted the same flag on the same base at +3.05%
 
 **Method:** `cfm measure` with the mine-era settings (`--iterations 1 --wspy-profile quick`, 600 s settle,
 bandwidth gate). One `-O3` warm-up, then three rounds of `-O3`, the winner, and the winner with `-mtune=znver5`, the
-order rotated each round. Experiments 274-284, 2026-11-30T16:05Z-18:43Z, 14-17 minutes a run. Every run's `.rsf`
+order rotated each round. Experiments 274-283, 2026-11-30T16:05Z-18:43Z, 14-17 minutes a run. Every run's `.rsf`
 reads `valid: S`.
 
 | Flagset | Ratios (rounds 1-3) | Mean | 95% CI | vs `-O3` |
