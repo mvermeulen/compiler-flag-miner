@@ -151,7 +151,12 @@ CONFIDENT_SHAPE_MIN_PCT = 55.0
 # treating libm calls as pure so loops around them vectorize) doesn't depend on the
 # bottleneck. 736.ocio_r's --no-shape-filter re-mine accepted it at +4.00% alone and
 # +2.10% on top of -march=native after a 58.5% memory-bound shape had excluded it.
-SHAPE_EXEMPT_FLAGS = frozenset({"-flto", "-fno-math-errno"})
+# -mprefer-vector-width=256 added 2026-11-30 (#45): the vectorization_density read
+# that excludes it comes from the -O3 baseline, which says little about the -march
+# build the vector-width multiplier tries it on, and it's only tried where a winning
+# set has an -march= (defer_vector_width_candidates()). 838.diamond_s's exclusion hid
+# +1.16% on top of its -march=znver5 winner; on the two ntest mines it was flat.
+SHAPE_EXEMPT_FLAGS = frozenset({"-flto", "-fno-math-errno", "-mprefer-vector-width=256"})
 
 
 @dataclass
@@ -1269,13 +1274,19 @@ def greedy_combine(
         ))
 
     # A pair trial replaces the greedy winner only if it clears the *same* bar
-    # each greedy step already had to clear -- non-overlapping CI and a higher
-    # mean against the current running set, not just "beats baseline" (which
-    # `trial.accepted` alone would only mean). "Catches synergy the greedy order
-    # might miss" only has teeth if a winning pair can actually win (doc/DESIGN.md
-    # sec. 6 Phase 5).
+    # each greedy step already had to clear -- non-overlapping CI and a delta of
+    # at least MIN_PRACTICAL_SIGNIFICANCE_PCT against the current running set,
+    # not just "beats baseline" (which `trial.accepted` alone would only mean).
+    # "Catches synergy the greedy order might miss" only has teeth if a winning
+    # pair can actually win (doc/DESIGN.md sec. 6 Phase 5). The 1% bar was added
+    # 2026-11-30 (#29): on 817.flac_s a pair +0.88% over the greedy winner
+    # replaced it, while the greedy step of the same two flags (+0.97%) had been
+    # rejected for missing the bar.
     for trial in pair_trials:
-        if trial.ci is not None and trial.ci.mean > current_ci.mean and non_overlapping(current_ci, trial.ci):
+        if trial.ci is None:
+            continue
+        delta_pct = (trial.ci.mean - current_ci.mean) / current_ci.mean * 100.0
+        if delta_pct >= MIN_PRACTICAL_SIGNIFICANCE_PCT and non_overlapping(current_ci, trial.ci):
             current_flags = trial.flags
             current_ci = trial.ci
 
@@ -1460,8 +1471,8 @@ def run_pgo_multiplier(
     When ``near_miss_flags`` (``find_near_miss_flags()``) is non-empty, a second
     variant also runs: PGO on ``winning_flags + [near_miss_flags[0]]``, against
     the same ``combination.winning_ci``. It wins if plain PGO was rejected, or
-    if both were accepted and its CI sits clear above plain PGO's -- the same
-    bar ``greedy_combine()``'s pair tournament uses to replace a winner. Its
+    if both were accepted and its CI sits clear above plain PGO's (no 1% bar
+    between the two, unlike ``greedy_combine()``'s pair replacement since #29). Its
     knowledge upsert is skipped, since its delta isn't PGO's alone.
     """
     outcome = _confirm_flagset(
