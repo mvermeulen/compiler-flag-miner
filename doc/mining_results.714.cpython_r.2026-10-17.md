@@ -158,3 +158,37 @@ this host.
    `-march=znver5` on this host (no vector-ISA difference), the regression comes from targeting znver5
    itself (AVX-512 code generation and znver5 tuning), not from a stray extension. A direct test: measure
    `-O3 -mtune=znver5` and `-O3 -march=x86-64-v4` separately on plain `-O3`, to separate tuning from ISA.
+
+## Follow-up: interleaved `-mtune=znver5` check on the winner (2026-11-30, #6)
+
+The microarch multiplier read `-mtune=znver5` at +2.17% on top of `-O3 -flto -fprofile-use` and rejected it on CI
+overlap. `chicago` later accepted the same flag on the same base at +3.05%
+([2026-11-20](mining_results.714.cpython_r.2026-11-20.md)). This check re-measures it with interleaved reps.
+
+**Method:** `cfm measure` with the mine-era settings (`--iterations 1 --wspy-profile quick`, 600 s settle,
+bandwidth gate). One `-O3` warm-up, then three rounds of `-O3`, the winner, and the winner with `-mtune=znver5`, the
+order rotated each round. Experiments 274-284, 2026-11-30T16:05Z-18:43Z, 14-17 minutes a run. Every run's `.rsf`
+reads `valid: S`.
+
+| Flagset | Ratios (rounds 1-3) | Mean | 95% CI | vs `-O3` |
+|---|---|---|---|---|
+| `-O3` | 39.13, 38.45, 39.36 | 38.98 | [37.80, 40.16] | |
+| `-O3 -flto -fprofile-use` | 50.22, 49.21, 50.24 | 49.89 | [48.43, 51.35] | +27.99% |
+| + `-mtune=znver5` | 50.73, 50.31, 50.86 | 50.63 | [49.92, 51.35] | +29.89% |
+
+The warm-up read 39.02. Package power was 46.2-46.5 W on `-O3` and 46.5-47.2 W on the PGO builds; the bandwidth
+probe read 45.9-46.3 GB/s before every run.
+
+- **`-mtune=znver5` reads +1.49% on the winner, CIs overlapping, so the mine's rule still rejects it.** It was ahead
+  in every round (+1.02%, +2.23%, +1.22%); a paired 95% CI on those three is about [-0.1%, +3.1%]. With the mine's
+  +2.17% and `chicago`'s accepted +3.05%, it most likely gains 1-2% here, but neither niwot measurement clears the
+  bar. The best stays `-O3 -flto -fprofile-use`.
+- **Every PGO build was different code.** All six PGO fingerprints differ (the `-O3` builds match, `8be44318`):
+  cpython's training run isn't deterministic, so each rep measures a different binary, as on `823.llvm_s` (#32).
+  The winner's round-2 build (49.21) is what widens its CI.
+- **The winner measured +27.99% over `-O3`, not the +36.49% `host_niwot.md` records.** `-O3` read 3.9% above the
+  mine's calibration (38.98 against 37.53) and the winner 2.6% below it (49.89 against 51.23), in every round
+  (+27.64% to +28.33%). That's the same direction as `707.ntest_r`, whose mine overstated its gain by about 4 points
+  ([re-check](mining_results.707.ntest_r.2026-10-22.md#follow-up-interleaved-winner-re-check-2026-11-30)). Both
+  mines ran before the settle period existed (2026-10-31) and measured each flagset's reps back to back.
+  `host_niwot.md` keeps +36.49% until a second check confirms the lower figure, as ntest_r had.
