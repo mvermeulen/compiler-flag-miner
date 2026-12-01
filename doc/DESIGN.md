@@ -389,7 +389,9 @@ rather than measuring it a second time: a second sample that also had to clear t
 from the surviving set (not just the greedy path) catches synergy the greedy order might miss, bounded to a
 fixed small trial count so it doesn't blow the budget. A pair whose flagset a greedy step already measured, in
 any order, is skipped and doesn't count against that bound: it is the same build, and re-measuring it cost three
-timed runs on about a dozen mines (`doc/opportunities_niwot.md` #35).
+timed runs on about a dozen mines (`doc/opportunities_niwot.md` #35). A pair replaces the greedy winner only when it clears the same bar a greedy step must:
+a CI clear of the winner's and a delta of at least `MIN_PRACTICAL_SIGNIFICANCE_PCT` over it (since 2026-11-30; before
+that a CI-clear pair under 1% could win, as on `817.flac_s`, `doc/opportunities_niwot.md` #29).
 
 ### Phase 6 — Compounding multipliers (LTO / PGO / microarch)
 Tried once the flag-level search plateaus, each as its own bigger trial layered on top of the winning
@@ -455,8 +457,8 @@ misses `MIN_PRACTICAL_SIGNIFICANCE_PCT` is dropped before Phase 6, so it never s
 `727.cppcheck_r`'s `-flto` read +0.96% alone, and a later check found it adds +2.62% on top of PGO.
 `find_near_miss_flags()` lists those rejects, best delta first, and `run_pgo_multiplier()` runs a second PGO
 variant on `winning_flags + [the first one]`, compared against the same Phase 5 CI. The variant wins if plain
-PGO was rejected, or if both were accepted and its CI sits clear above plain PGO's (the pair tournament's
-replacement bar). It costs one more set of PGO confirmation reps, only when a near-miss exists, and its
+PGO was rejected, or if both were accepted and its CI sits clear above plain PGO's (with no 1% bar between
+the two, unlike the pair tournament's replacement since #29). It costs one more set of PGO confirmation reps, only when a near-miss exists, and its
 knowledge upsert is skipped because its delta isn't PGO's alone. The summary JSON reports
 `pgo_near_miss_flags` and `pgo_near_miss_variant_won`.
 
@@ -953,6 +955,11 @@ compiler-flag-miner/
        shape excluded it; a `--no-shape-filter` re-mine accepted it at +4.00% alone and +2.10% on top of
        `-march=native`. Its effect (inlining `sqrt`, letting loops around libm calls vectorize) doesn't
        depend on the bottleneck, and a flag that changes no code costs only a build (#58).
+       **Changed 2026-11-30: `-mprefer-vector-width=256` is exempt too** (#45). Its exclusion rests on the
+       `-O3` baseline's `vectorization_density`, which says little about the `-march` build the vector-width
+       multiplier tries it on, and that multiplier only runs on a winning set with an `-march=`.
+       `838.diamond_s`'s `low` read hid +1.16% on top of its `-march=znver5` winner; on `807.ntest_s` and
+       `707.ntest_r` the same exclusion cost nothing (+0.19%, +0.25%, inside the CIs).
      - Phase 4/5 confirmation uses a small, fixed number of `quick`-profile reps (not `deep-cpu`'s 3)
        and an **asymmetric accept bar**: require a clearly large, unambiguous improvement to accept
        (statistical *and* practical significance — non-overlapping CI is necessary but not sufficient;

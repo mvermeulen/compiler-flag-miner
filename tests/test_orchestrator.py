@@ -603,6 +603,19 @@ def test_filter_never_excludes_fno_math_errno_on_shape(pct):
     assert ("-ffast-math" in kept) is (pct is None or pct < 55.0)
 
 
+def test_filter_keeps_vector_width_256_on_a_low_vectorization_density_read():
+    # #45: the -O3 baseline's vectorization_density says little about the -march
+    # build the vector-width multiplier tries =256 on, so it's never excluded on shape.
+    baseline = _baseline(
+        resource_dominance="compute-bound", resource_dominance_pct=70.0, vectorization_density="low",
+    )
+    survivors = _filter_implausible_candidates(
+        [_signaled_candidate("-mprefer-vector-width=256", ["vectorization-density-high"])],
+        baseline,
+    )
+    assert [c.flag for c in survivors] == ["-mprefer-vector-width=256"]
+
+
 def test_shape_exempt_flags_are_real_catalog_entries():
     from cfm.compilers.gcc import GccCompiler
     from cfm.orchestrator import SHAPE_EXEMPT_FLAGS
@@ -1155,6 +1168,42 @@ def test_greedy_combine_pair_tournament_can_beat_the_greedy_winner(tmp_path):
 
     assert result.winning_flags == ["-O3", "-flag-b", "-flag-c"]
     assert result.winning_ci.mean == pytest.approx(125.0)
+
+
+def test_greedy_combine_pair_must_clear_the_practical_significance_bar_over_the_greedy_winner(tmp_path):
+    # #29 (817.flac_s, 2026-10-27): a pair CI-clear above the greedy winner but
+    # by less than MIN_PRACTICAL_SIGNIFICANCE_PCT must not replace it, the same
+    # bar a greedy step has to clear.
+    cfg = _cfg(tmp_path)
+    conn = db.connect(cfg.db_path)
+    exp_id = db.create_experiment(conn, benchmark="fake_r", hostname="h", compiler="gcc")
+    conn.close()
+
+    baseline = BaselineResult(
+        experiment_id=exp_id, flags=["-O3"], ratios=[100.0] * 3,
+        ci=confidence_interval([100.0, 100.0, 100.0]), resource_dominance="memory-bound",
+    )
+    confirmed = [
+        _confirmed("-flag-a", delta=10.0),
+        _confirmed("-flag-b", delta=8.0),
+        _confirmed("-flag-c", delta=5.0),
+    ]
+    backends = ScriptedBackends(ratio_sequences={
+        ("-O3", "-flag-a"): [110.0, 110.0, 110.0],
+        ("-O3", "-flag-a", "-flag-b"): [109.0, 111.0, 110.0],
+        ("-O3", "-flag-a", "-flag-c"): [109.0, 111.0, 110.0],
+        # +0.5% over the greedy winner, CI-clear (zero spread), under the 1% bar.
+        ("-O3", "-flag-b", "-flag-c"): [110.55, 110.55, 110.55],
+    })
+
+    result = greedy_combine(
+        cfg, experiment_id=exp_id, benchmark="fake_r", baseline=baseline, confirmed=confirmed,
+        workload=backends, instrumentation=backends, rng=random.Random(0),
+    )
+
+    assert any(t.flags == ["-O3", "-flag-b", "-flag-c"] for t in result.pair_trials)
+    assert result.winning_flags == ["-O3", "-flag-a"]
+    assert result.winning_ci.mean == pytest.approx(110.0)
 
 
 def test_greedy_combine_pair_tournament_is_bounded(tmp_path):
